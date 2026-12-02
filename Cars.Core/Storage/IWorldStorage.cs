@@ -6,6 +6,9 @@ namespace Cars.Core;
 
 public interface IWorldStorage
 {
+    // Indicates whether this storage requires a file path.
+    bool RequiresFilePath { get; }
+
     Task SaveAsync(
         WorldDto world,
         string path,

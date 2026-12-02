@@ -10,6 +10,9 @@ namespace Cars.Core;
 
 public class SqlWorldStorage : IWorldStorage
 {
+
+    public bool RequiresFilePath => false;
+
     private readonly DatabaseConnection databaseConnection;
 
     public SqlWorldStorage(DatabaseConnection databaseConnection)

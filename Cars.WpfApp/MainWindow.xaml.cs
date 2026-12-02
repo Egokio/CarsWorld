@@ -12,8 +12,6 @@ using System.Collections.ObjectModel;
 using Cars.Core;
 using Cars.WpfApp.ViewModels;
 using System.Linq;
-using Cars.Core;
-using Cars.WpfApp.ViewModels;
 using Microsoft.Win32;
 
 
@@ -331,7 +329,7 @@ SelectionChangedEventArgs e)
 
     }
 
-    // Opens a dialog and saves the current world to the selected file.
+    // Saves the world using the selected storage implementation.
     private async void SaveWorldButton_Click(
         object sender,
         RoutedEventArgs e)
@@ -339,7 +337,14 @@ SelectionChangedEventArgs e)
         if (DataContext is not MainViewModel viewModel)
             return;
 
-        // Lets the user choose where to save the JSON file.
+        // Database storage does not require a file dialog.
+        if (!viewModel.RequiresFilePath)
+        {
+            await viewModel.SaveWorldAsync("");
+            return;
+        }
+
+        // Lets the user choose where to save the JSON or XML file.
         SaveFileDialog dialog = new()
         {
             Filter = "World files (*.json;*.xml)|*.json;*.xml|JSON files (*.json)|*.json|XML files (*.xml)|*.xml",
@@ -354,7 +359,9 @@ SelectionChangedEventArgs e)
         await viewModel.SaveWorldAsync(dialog.FileName);
     }
 
-    // Opens a dialog and loads the selected world file.
+
+
+    // Loads the world using the selected storage implementation.
     private async void LoadWorldButton_Click(
         object sender,
         RoutedEventArgs e)
@@ -362,7 +369,14 @@ SelectionChangedEventArgs e)
         if (DataContext is not MainViewModel viewModel)
             return;
 
-        // Lets the user select a previously saved JSON file.
+        // Database storage does not require a file dialog.
+        if (!viewModel.RequiresFilePath)
+        {
+            await viewModel.LoadWorldAsync("");
+            return;
+        }
+
+        // Lets the user select a previously saved JSON or XML file.
         OpenFileDialog dialog = new()
         {
             Filter = "World files (*.json;*.xml)|*.json;*.xml|JSON files (*.json)|*.json|XML files (*.xml)|*.xml",
@@ -375,6 +389,7 @@ SelectionChangedEventArgs e)
 
         await viewModel.LoadWorldAsync(dialog.FileName);
     }
+
 
 }
 

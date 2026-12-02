@@ -1,9 +1,8 @@
 ﻿
-using Cars.Core;
+using Cars.WpfApp.DependencyInjection;
 using Cars.WpfApp.ViewModels;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using System;
 using System.Windows;
 
 namespace Cars.WpfApp
@@ -11,6 +10,7 @@ namespace Cars.WpfApp
     public partial class App : Application
     {
         private ServiceProvider? serviceProvider;
+        private IServiceScope? serviceScope;
 
         protected override void OnStartup(StartupEventArgs e)
         {
@@ -20,47 +20,36 @@ namespace Cars.WpfApp
                 .AddUserSecrets<App>()
                 .Build();
 
-            string connectionString =
-                configuration.GetConnectionString("DatabaseConnection")
-                ?? throw new InvalidOperationException(
-                    "Database connection string was not found.");
-
             ServiceCollection services = new ServiceCollection();
 
-            services.AddSingleton(
-                new DatabaseConnection(connectionString));
+            // Register application dependencies.
+            services.AddWorldStorage(configuration);
 
-            services.AddSingleton<IWorldStorage>(provider =>
-            {
-                string storageType = configuration["Storage:Type"] ?? "SQL";
-
-                return storageType.ToUpperInvariant() switch
-                {
-                    "JSON" => new JsonWorldStorage(),
-                    "XML" => new XmlWorldStorage(),
-                    "SQL" => new SqlWorldStorage(
-                        provider.GetRequiredService<DatabaseConnection>()),
-
-                    _ => throw new InvalidOperationException(
-                        $"Unknown storage type: {storageType}")
-                };
-            });
-
+            // Register the ViewModel and MainWindow.
             services.AddTransient<MainViewModel>();
-
             services.AddTransient<MainWindow>();
 
+            // Build the dependency injection container.
             serviceProvider = services.BuildServiceProvider();
 
+            // Create a scope for the application's main window.
+            serviceScope = serviceProvider.CreateScope();
+
+            // Resolve MainWindow inside the created scope.
             MainWindow mainWindow =
-                serviceProvider.GetRequiredService<MainWindow>();
+                serviceScope.ServiceProvider.GetRequiredService<MainWindow>();
 
             mainWindow.Show();
         }
 
         protected override void OnExit(ExitEventArgs e)
         {
+            // Dispose the application scope first.
+            serviceScope?.Dispose();
+
+            // Dispose the root service provider.
             serviceProvider?.Dispose();
+
             base.OnExit(e);
         }
     }

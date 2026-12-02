@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Text;
 
+
 namespace Cars.Core;
 
 public class CarGroup
@@ -9,9 +10,14 @@ public class CarGroup
     public Guid Id { get; }
     public string Name { get; private set; }
 
-    private readonly List<Guid> carIds = new();
 
-    public IReadOnlyCollection<Guid> CarIds => carIds.AsReadOnly();
+    // Stores group membership using the CarId value object.
+    private readonly List<CarId> carIds = new();
+
+    // Exposes car identifiers as Guid values for compatibility.
+    public IReadOnlyCollection<Guid> CarIds =>
+        carIds.Select(carId => carId.Value).ToList().AsReadOnly();
+
 
     public CarGroup(string name, Guid? id = null)
     {
@@ -22,17 +28,20 @@ public class CarGroup
         Name = name;
     }
 
-    public void AddCar(Guid carId)
+    public bool AddCar(Guid carId)
     {
-        if (carId == Guid.Empty)
-            throw new ArgumentException("Car ID cannot be empty.");
+        CarId id = new(carId);
 
-        if (!carIds.Contains(carId))
-            carIds.Add(carId);
+        if (carIds.Contains(id))
+            return false;
+
+        carIds.Add(id);
+        return true;
     }
 
-    public void RemoveCar(Guid carId)
+    // Removes a car and reports whether it was a group member.
+    public bool RemoveCar(Guid carId)
     {
-        carIds.Remove(carId);
+        return carIds.Remove(new CarId(carId));
     }
 }

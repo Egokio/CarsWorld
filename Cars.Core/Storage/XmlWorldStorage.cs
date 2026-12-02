@@ -7,6 +7,9 @@ namespace Cars.Core;
 
 public class XmlWorldStorage : IWorldStorage
 {
+
+    public bool RequiresFilePath => true;
+
     private readonly XmlSerializer serializer =
         new(typeof(WorldDto));
 

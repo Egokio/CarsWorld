@@ -8,6 +8,8 @@ namespace Cars.Core;
 
 public class JsonWorldStorage : IWorldStorage
 {
+    public bool RequiresFilePath => true;
+
     private readonly JsonSerializerOptions options = new()
     {
         WriteIndented = true

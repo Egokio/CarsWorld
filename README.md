@@ -176,3 +176,145 @@ If loading fails, an error message is added to the application log. The current 
 - Save and load the world using JSON, XML, or SQL.
 - Restore object identities and relationships.
 - Use repositories and dependency injection.
+
+
+
+## EF Core Storage
+
+The application supports EF Core as an additional storage implementation.
+
+### Inheritance Mapping
+
+The EF Core implementation uses Table-per-Hierarchy (TPH) inheritance mapping.
+
+All car types are stored in one `Cars` table. The `CarType` discriminator column identifies the concrete type:
+
+- `RaceCar`
+- `TowTruck`
+- `PoliceCar`
+
+Properties specific to derived classes are stored in nullable columns:
+- `TurboLevel`
+- `TowCapacity`
+- `SirenOn`
+
+EF Core uses the discriminator to restore the correct derived entity type when loading data.
+
+### Database Structure
+
+The EF Core database contains three main tables:
+
+- `Cars` — stores cars and their properties.
+- `CarGroups` — stores groups.
+- `CarGroupMembers` — stores the many-to-many relationship between cars and groups.
+
+The `CarGroupMembers` table uses a composite primary key (`CarId`, `GroupId`).
+
+### Database Setup and Migrations
+
+The EF Core implementation uses a separate LocalDB database named `CarsWorldEfDb`.
+
+The connection string is configured in User Secrets:
+
+```json
+{
+  "ConnectionStrings": {
+    "EfDatabaseConnection": "Server=(localdb)\\MSSQLLocalDB;Database=CarsWorldEfDb;Trusted_Connection=True;TrustServerCertificate=True;"
+  }
+}
+```
+
+To apply migrations from Visual Studio Package Manager Console:
+
+```powershell
+Update-Database -Project Cars.Core -StartupProject Cars.WpfApp -Context WorldDbContext
+```
+
+To create a new migration after changing the EF Core model:
+
+```powershell
+Add-Migration MigrationName -Project Cars.Core -StartupProject Cars.WpfApp -Context WorldDbContext
+```
+
+### Atomic Saving
+
+The EF Core storage implementation uses a database transaction when saving the world.
+
+Cars, groups, and group memberships are saved as one atomic operation. If saving fails, the transaction is rolled back.
+
+### Restoring the World
+
+When loading data, EF Core restores the correct persistence entity types using the TPH discriminator.
+
+The storage implementation maps persistence entities to `WorldDto`. The application then restores the corresponding domain objects and repositories.
+
+Event handlers are connected again during restoration because runtime event subscriptions are not stored in the database.
+
+### Storage Selection
+
+The selected storage implementation is configured through User Secrets:
+
+```json
+{
+  "Storage": {
+    "Type": "EF"
+  }
+}
+```
+
+Supported values include `JSON`, `XML`, `SQL`, `ADO.NET`, and `EF`.
+
+The storage implementations are registered through dependency injection. The `MainViewModel` depends on the `IWorldStorage` abstraction and does not contain database-specific code.
+
+
+
+## Architecture and Design Principles
+
+### SOLID Refactoring
+
+The application uses the Dependency Inversion Principle (DIP).
+
+**Before:**
+
+The application startup class was responsible for creating and registering each storage implementation directly.
+
+**After:**
+
+Storage registration was moved into `ServiceCollectionExtensions` in the `DependencyInjection` folder.
+
+`MainViewModel` depends on the `IWorldStorage` interface instead of concrete storage classes.
+
+This makes it easier to add or replace storage implementations without changing the ViewModel.
+
+### Domain-Driven Design
+
+**Entity: Car**
+
+A car is an entity because it has a unique identifier (`Guid Id`) and mutable state.
+
+**Entity and Aggregate Root: CarGroup**
+
+A car group has its own identity and controls its membership through domain methods:
+
+- `AddCar()`
+- `RemoveCar()`
+
+The group protects the membership rules and prevents duplicate car membership.
+
+**Value Object: CarId**
+
+`CarId` is an immutable value object representing a car identifier. Two `CarId` instances with the same value are considered equal.
+
+### Domain Rule
+
+A car cannot be added to the same group more than once.
+
+This rule is protected by the `CarGroup.AddCar()` domain method rather than being implemented in the ViewModel.
+
+The ViewModel handles user interaction and displays the result, while the domain entity controls the business rule.
+
+### Dependency Injection Lifetimes
+
+The application uses dependency injection to manage service lifetimes.
+
+`WorldDbContext` and `IWorldStorage` are registered as scoped services. The main application window is resolved inside an application scope, ensuring that the database context is not treated as a singleton.

@@ -206,6 +206,11 @@ public class MainViewModel : INotifyPropertyChanged
     // Provides access to the selected world storage implementation.
     private readonly IWorldStorage worldStorage;
 
+    // Indicates whether the selected storage requires a file path.
+    public bool RequiresFilePath => worldStorage.RequiresFilePath;
+
+    // Stores the name of the currently selected storage type.
+    public string StorageType { get; }
 
     public RelayCommand AddCarCommand { get; }
     public RelayCommand RemoveCarCommand { get; }
@@ -774,22 +779,19 @@ public class MainViewModel : INotifyPropertyChanged
     }
 
 
-    // Adds the selected car to the selected group.
+
     private void AddCarToGroup()
     {
         // Checks whether a car and a group are selected.
         if (SelectedCar == null || SelectedGroup == null)
             return;
 
-        // Prevents adding the same car more than once.
-        if (SelectedGroup.CarIds.Contains(SelectedCar.Id))
+        // Lets the domain entity enforce the membership rule.
+        if (!SelectedGroup.AddCar(SelectedCar.Id))
         {
             Log.Add($"Car '{SelectedCar.Name}' is already in group '{SelectedGroup.Name}'.");
             return;
         }
-
-        // Adds the selected car to the group.
-        SelectedGroup.AddCar(SelectedCar.Id);
 
         RefreshSelectedGroupCars();
 
@@ -804,21 +806,19 @@ public class MainViewModel : INotifyPropertyChanged
         if (SelectedCar == null || SelectedGroup == null)
             return;
 
-        // Checks whether the car belongs to the selected group.
-        if (!SelectedGroup.CarIds.Contains(SelectedCar.Id))
+        // Lets the domain entity handle the removal.
+        if (!SelectedGroup.RemoveCar(SelectedCar.Id))
         {
             Log.Add($"Car '{SelectedCar.Name}' is not in group '{SelectedGroup.Name}'.");
             return;
         }
-
-        // Removes the selected car from the group.
-        SelectedGroup.RemoveCar(SelectedCar.Id);
 
         RefreshSelectedGroupCars();
 
         // Records the action in the application log.
         Log.Add($"Car '{SelectedCar.Name}' was removed from group '{SelectedGroup.Name}'.");
     }
+
 
     // Updates the list of cars belonging to the selected group.
     private void RefreshSelectedGroupCars()
